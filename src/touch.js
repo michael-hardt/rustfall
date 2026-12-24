@@ -13,7 +13,14 @@ const TOUCH = { on: false };
 (function () {
   const want = () => location.search.includes('touch') || (('ontouchstart' in window || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches);
   TOUCH.on = want();
-  if (!TOUCH.on) return;
+  let started = false;
+  if (!TOUCH.on) {
+    // some phones don't report a coarse pointer: switch on at the first real touch
+    addEventListener('touchstart', function first(e) { removeEventListener('touchstart', first, true); if (!TOUCH.on) { TOUCH.on = true; start(); } }, { capture: true, passive: false });
+    return;
+  }
+  function start() {
+  if (started) return; started = true;
   document.documentElement.classList.add('touch');
 
   const css = `
@@ -42,9 +49,8 @@ html.touch canvas#game { touch-action: none; }
   padding: 8px; background: rgba(16,19,30,.94); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
 #tdrawer button { flex-direction: column; justify-content: center; height: 56px; padding: 2px; font-size: 11px; gap: 2px; }
 #tdrawer button b { font-size: 20px; font-weight: 400; }
-#trotate { position: fixed; inset: 0; z-index: 60; background: #0d0f17f2; color: #dfe6ee; display: none; align-items: center; justify-content: center; text-align: center; font: 16px system-ui, sans-serif; padding: 30px; }
-#trotate b { display: block; font-size: 48px; margin-bottom: 12px; }
-@media (orientation: portrait) { html.touch.ingame #trotate { display: flex; } }
+#trotate { position: fixed; left: 50%; transform: translateX(-50%); top: 40%; z-index: 25; background: rgba(16,19,30,.92); color: #dfe6ee; display: none; text-align: center; font: 13px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); pointer-events: auto; }
+#trotate b { font-size: 20px; margin-right: 6px; }
 
 /* a smaller HUD for small screens */
 html.touch #bars { width: 150px; left: calc(10px + env(safe-area-inset-left)); top: 8px; }
@@ -55,7 +61,7 @@ html.touch #objectives, html.touch #plist { display: none; }
 html.touch #clock { top: 6px; padding: 3px 12px; font-size: 12px; }
 html.touch #roomcode { top: 32px; }
 html.touch #btns, html.touch #lockhint { display: none !important; }
-html.touch #hotbar { bottom: calc(6px + env(safe-area-inset-bottom)); padding: 4px; gap: 3px; max-width: calc(100vw - 420px); overflow-x: auto; left: calc(50% - 40px); }
+html.touch #hotbar { bottom: calc(6px + env(safe-area-inset-bottom)); padding: 4px; gap: 3px; max-width: max(200px, calc(100vw - 420px)); overflow-x: auto; left: calc(50% - 40px); }
 html.touch .slot { width: 40px; height: 40px; flex: none; } html.touch .slot.tool { width: 48px; } html.touch .slot .key, html.touch .slot .lbl { display: none; }
 html.touch #chatlog { width: min(300px, 40vw); bottom: 60px; font-size: 11px; left: calc(10px + env(safe-area-inset-left)); }
 html.touch #chatin { width: min(360px, 60vw); bottom: auto; top: 40%; }
@@ -70,13 +76,26 @@ html.touch #craft .cols { grid-template-columns: 1fr 1fr; }
 html.touch #rtip { position: fixed !important; left: auto !important; right: 8px !important; top: auto !important; bottom: 8px !important; }
 html.touch #lobby .card { padding: 16px 18px; max-height: 100dvh; }
 html.touch #lobby h1 { font-size: 34px; }
+@media (orientation: portrait) {
+  html.touch.ingame:not(.rotok) #trotate { display: block; }
+  html.touch #clock { left: calc(10px + env(safe-area-inset-left)); transform: none; top: 62px; }
+  html.touch #wxbadge { left: calc(10px + env(safe-area-inset-left)); transform: none; top: 90px; }
+  html.touch #roomcode { left: calc(10px + env(safe-area-inset-left)); transform: none; top: 118px; }
+  html.touch #nighttype { display: none; }
+  html.touch #tmenu { top: auto; left: auto; right: calc(10px + env(safe-area-inset-right)); top: 134px; }
+  html.touch #tdrawer { left: auto; right: calc(10px + env(safe-area-inset-right)); top: 184px; }
+  html.touch #hotbar { left: 8px; transform: none; max-width: calc(100vw - 16px); bottom: calc(220px + env(safe-area-inset-bottom)); }
+  html.touch #abil { bottom: calc(270px + env(safe-area-inset-bottom)); }
+  html.touch #toasts { top: 150px; }
+  html.touch #chatlog { bottom: 290px; }
+}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const vp = document.querySelector('meta[name=viewport]');
   if (vp) vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
 
   const C = () => (typeof client !== 'undefined' ? client : null);
-  const panelOpen = () => !!document.querySelector('.panel:not(.hidden), .ppanel:not(.hidden)');
+  const panelOpen = () => [...document.querySelectorAll('.panel, .ppanel')].some(el => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden');
   const fakeKey = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code.replace(/^Key|^Digit/, '').toLowerCase(), bubbles: true }));
   const tap = code => { fakeKey(code, true); setTimeout(() => fakeKey(code, false), 60); };
 
@@ -115,7 +134,9 @@ html.touch #lobby h1 { font-size: 34px; }
       drawer.appendChild(b);
     }
     root.appendChild(drawer);
-    const rot = document.createElement('div'); rot.id = 'trotate'; rot.innerHTML = '<div><b>📱↻</b>Turn your phone sideways to play.</div>'; document.body.appendChild(rot);
+    const rot = document.createElement('div'); rot.id = 'trotate'; rot.innerHTML = '<b>📱↻</b>Sideways gives you a wider view. <u>OK</u>'; document.body.appendChild(rot);
+    rot.addEventListener('click', () => document.documentElement.classList.add('rotok'));
+    setTimeout(() => document.documentElement.classList.add('rotok'), 20000);
   }
 
   // ------------------------------------------------ joystick + look + pinch
@@ -127,8 +148,10 @@ html.touch #lobby h1 { font-size: 34px; }
     const nx = on ? dx / l : 0, ny = on ? dy / l : 0;
     k.KeyW = on && ny < -0.38; k.KeyS = on && ny > 0.38; k.KeyA = on && nx < -0.38; k.KeyD = on && nx > 0.38;
   }
+  const UI_SEL = 'button, input, textarea, select, a, label, .tb, #tdrawer, #trotate, #hotbar, .slot, .panel, .ppanel, #abil, #side, #minimap, #dogframe, #petframe, #wxbadge, #wxtip, #roomcode, #bossbar, #lobby, #overlay button, [data-k], [data-act]';
   function onStart(e) {
     if (!C() || !C().ready || panelOpen()) return;
+    if (e.target && e.target.closest && e.target.closest(UI_SEL)) return;
     e.preventDefault();
     if (typeof SFX !== 'undefined') SFX.unlock();
     drawer.classList.add('hidden');
@@ -186,15 +209,70 @@ html.touch #lobby h1 { font-size: 34px; }
     $('ttool').lastChild.textContent = c.tool === 1 ? 'Axe' : 'Rifle';
   }
 
-  addEventListener('DOMContentLoaded', () => {
+  function wire() {
     build();
-    const cv = $('game');
-    cv.addEventListener('touchstart', onStart, { passive: false });
+    document.addEventListener('touchstart', onStart, { passive: false });
     addEventListener('touchmove', onMove, { passive: false });
     addEventListener('touchend', onEnd); addEventListener('touchcancel', onEnd);
     // cooking: hold the Stoke button
     document.addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('[data-stoke]') && UI.cooking) { e.preventDefault(); UI.cooking.stokeBtn = true; } }, { passive: false });
     document.addEventListener('touchend', () => { if (UI.cooking) UI.cooking.stokeBtn = false; });
     requestAnimationFrame(tick);
-  });
+  }
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', wire); else wire();
+  } // start()
+  start();
 })();
+
+// ?test&touch&touchtest: drive the touch controls with synthetic fingers and report
+if (location.search.includes('touchtest')) setTimeout(function touchTest() {
+  const c = typeof client !== 'undefined' && client; const out = [];
+  if (!c || !c.ready) { setTimeout(touchTest, 300); return; }
+  const fire = (type, el, id, x, y) => {
+    const t = new Touch({ identifier: id, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    const live = type === 'touchend' ? [] : [t];
+    el.dispatchEvent(new TouchEvent(type, { touches: live, targetTouches: live, changedTouches: [t], bubbles: true, cancelable: true }));
+  };
+  const H = innerHeight, Wd = innerWidth, cv = $('game');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  (async () => {
+    // walk: hold the joystick up for a second
+    const x0 = c.px, y0 = c.py;
+    fire('touchstart', cv, 1, 110, H - 130); await wait(50);
+    fire('touchmove', cv, 1, 110, H - 190); await wait(1000);
+    const moved = Math.hypot(c.px - x0, c.py - y0), held = !!c.keys.KeyW;
+    fire('touchend', cv, 1, 110, H - 190); await wait(100);
+    out.push(`joystick walk: moved ${moved.toFixed(2)} tiles, W held ${held}, released ${!c.keys.KeyW}`);
+    // a finger that starts on an overlay element still walks
+    const over = document.getElementById('hurt') || cv; const x1 = c.px, y1 = c.py;
+    fire('touchstart', over, 5, 120, H - 140); fire('touchmove', over, 5, 60, H - 140); await wait(600); fire('touchend', over, 5, 60, H - 140); await wait(100);
+    out.push(`walk from overlay: moved ${Math.hypot(c.px - x1, c.py - y1).toFixed(2)}`);
+    // look: drag on the right side
+    const yaw0 = Render.yaw;
+    fire('touchstart', cv, 2, Wd * 0.65, H * 0.4); fire('touchmove', cv, 2, Wd * 0.65 + 80, H * 0.4); fire('touchend', cv, 2, Wd * 0.65 + 80, H * 0.4);
+    out.push(`look drag: yaw ${yaw0.toFixed(2)}→${Render.yaw.toFixed(2)}`);
+    // walk and look at the same time
+    const x2 = c.px, y2 = c.py, yaw1 = Render.yaw;
+    fire('touchstart', cv, 3, 110, H - 130); fire('touchmove', cv, 3, 110, H - 190);
+    for (let k = 0; k < 6; k++) { const tt = new Touch({ identifier: 4, target: cv, clientX: Wd * 0.7 + (k ? k * 10 : 0), clientY: H * 0.4 }); const live = [new Touch({ identifier: 3, target: cv, clientX: 110, clientY: H - 190 }), tt]; cv.dispatchEvent(new TouchEvent(k ? 'touchmove' : 'touchstart', { touches: live, targetTouches: live, changedTouches: [tt], bubbles: true, cancelable: true })); await wait(100); }
+    fire('touchend', cv, 4, Wd * 0.7, H * 0.4); fire('touchend', cv, 3, 110, H - 190);
+    out.push(`walk+look: moved ${Math.hypot(c.px - x2, c.py - y2).toFixed(2)}, yaw changed ${Math.abs(Render.yaw - yaw1) > 0.01}`);
+    // act: hold
+    const act = $('tact'); fire('touchstart', act, 6, 0, 0); await wait(80); const md = c.mdown; fire('touchend', act, 6, 0, 0);
+    out.push(`act button: mdown while held ${md}, released ${!c.mdown}`);
+    // roll
+    const rc0 = c.rollCdT || 0; fire('touchstart', $('troll'), 7, 0, 0); await wait(60); fire('touchend', $('troll'), 7, 0, 0);
+    out.push(`roll button: rolled ${!!c.roll || (c.rollCdT || 0) > rc0}`);
+    // menu → craft
+    fire('touchstart', $('tmenu'), 8, 0, 0); fire('touchend', $('tmenu'), 8, 0, 0); await wait(50);
+    const dOpen = !$('tdrawer').classList.contains('hidden');
+    [...$('tdrawer').querySelectorAll('button')].find(b => b.textContent.includes('Craft')).click(); await wait(150);
+    const craftOpen = !$('craft').classList.contains('hidden'); await wait(80);
+    out.push(`menu: drawer opens ${dOpen}, craft opens ${craftOpen}, controls hidden behind panel ${$('touch').classList.contains('off')}`);
+    UI.toggleCraft(); await wait(100);
+    out.push(`controls back after closing ${!$('touch').classList.contains('off')}`);
+    const okAll = moved > 1 && out.every(l => !/false/.test(l));
+    const d = document.createElement('pre'); d.id = 'touchres'; d.style.cssText = 'position:fixed;left:0;top:0;z-index:999;background:#000d;color:#8f8;font:12px monospace;padding:6px;margin:0;white-space:pre-wrap;max-width:90vw';
+    d.textContent = 'TOUCH TEST\n' + out.join('\n') + '\n' + (okAll ? 'TOUCH OK' : 'TOUCH FAIL'); document.body.appendChild(d);
+  })();
+}, 1500);
