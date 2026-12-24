@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rustfall — co-op wilderness survival</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/three@0.159.0/build/three.min.js"></script>
+<style>
+:root { --bg: #0d0f17; --panel: rgba(16,19,30,0.92); --line: rgba(255,255,255,0.09); --tx: #dfe6ee; --dim: #8b96a8; --acc: #7ff0d0; --bad: #ff6070; --good: #8ff08f; --warn: #ffc860; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--tx); font: 14px/1.35 system-ui, -apple-system, Segoe UI, sans-serif; user-select: none; }
+canvas#game { position: fixed; inset: 0; display: block; cursor: pointer; }
+.hidden { display: none !important; }
+button { font: inherit; color: var(--tx); background: #26304a; border: 1px solid #3a4870; border-radius: 6px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+button:hover { background: #33416a; }
+button.big { font-size: 16px; padding: 10px 18px; background: #6a2a60; border-color: #ff70d0; }
+.dim { color: var(--dim); } .bad { color: var(--bad); } .good { color: var(--good); }
+.ic { vertical-align: middle; image-rendering: auto; pointer-events: none; }
+.hint { color: var(--dim); font-size: 12px; padding: 6px; }
+
+/* lobby */
+#lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50;
+  background: radial-gradient(ellipse at 50% 30%, #2a1f45 0%, #10121c 60%, #07080d 100%); }
+#lobby .card { width: min(560px, 94vw); max-height: 96vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px; box-shadow: 0 20px 60px #0008; }
+#lobby h1 { margin: 0; font-size: 44px; letter-spacing: 6px; background: linear-gradient(90deg, #ff9a50, #ff60c0, #8f7bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#lobby .sub { color: var(--dim); margin: 2px 0 18px; }
+#lobby label { display: block; font-size: 12px; color: var(--dim); margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 1px; }
+#lobby input[type=text] { width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; background: #0b0d15; color: var(--tx); border: 1px solid #333c55; border-radius: 6px; }
+#swatches { display: flex; gap: 8px; }
+#swatches i { width: 26px; height: 26px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+#swatches i.on { border-color: #fff; box-shadow: 0 0 8px #fff8; }
+#lobby .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+#lobby .actions button { justify-content: center; padding: 10px; font-size: 15px; }
+#lhost { background: #2a5a48 !important; border-color: #4fb08f !important; }
+#lcontinue { grid-column: span 2; background: #4a3a20 !important; border-color: #c09040 !important; }
+.joinrow { display: flex; gap: 8px; margin-top: 8px; }
+.joinrow input { text-transform: uppercase; letter-spacing: 3px; }
+#lstatus { min-height: 20px; margin-top: 12px; color: var(--warn); font-size: 13px; }
+.small { display: flex; gap: 12px; margin-top: 10px; font-size: 12px; }
+.small a { color: var(--dim); cursor: pointer; text-decoration: underline; }
+.blurb { font-size: 12px; color: var(--dim); margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* HUD */
+#hud > * { position: fixed; z-index: 10; }
+#bars { left: 14px; top: 14px; width: 230px; }
+.bar { position: relative; height: 18px; background: #0008; border: 1px solid #fff2; border-radius: 9px; overflow: hidden; margin-bottom: 6px; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; transition: width .2s; }
+.bar span { position: absolute; left: 10px; top: 0; font-size: 11px; line-height: 17px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+#hpbar { background: linear-gradient(90deg, #c02840, #ff5a6a); } #hubar { background: linear-gradient(90deg, #b07020, #ffc050); }
+.bar.warn { animation: pulse 0.8s infinite alternate; }
+@keyframes pulse { to { border-color: #f44; box-shadow: 0 0 10px #f448; } }
+#clock { left: 50%; transform: translateX(-50%); top: 12px; padding: 6px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; font-weight: 600; }
+#clock.soon { color: var(--warn); border-color: #ffc86066; } #clock.night { color: #b0b8ff; border-color: #6a70ff66; }
+#roomcode { left: 50%; transform: translateX(-50%); top: 48px; font-size: 12px; padding: 3px 12px; background: #0009; border-radius: 12px; cursor: pointer; }
+#roomcode b { color: var(--acc); letter-spacing: 2px; font-size: 14px; } #roomcode span { color: var(--dim); }
+#side { right: 14px; top: 14px; width: 200px; }
+#minimap { width: 200px; height: 200px; border-radius: 8px; border: 1px solid var(--line); background: #000; display: block; image-rendering: pixelated; }
+#plist { margin-top: 6px; font-size: 12px; } #plist div { display: flex; align-items: center; gap: 6px; } #plist i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+#objectives { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+#objectives .oh { font-weight: 700; color: var(--acc); margin-bottom: 4px; display: flex; justify-content: space-between; } #objectives .oh span { color: var(--dim); font-weight: 400; }
+#objectives .obj { margin: 3px 0; } #objectives .obj.dim { color: var(--dim); }
+#hotbar { left: 50%; transform: translateX(-50%); bottom: 14px; display: flex; gap: 5px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.slot { position: relative; width: 48px; height: 48px; border-radius: 7px; background: #ffffff0a; border: 1px solid #ffffff14; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.slot:hover { background: #ffffff18; } .slot.sel { border-color: var(--acc); background: #7ff0d022; box-shadow: 0 0 10px #7ff0d044; }
+.slot .cnt, .islot .cnt, .rcard .cnt { position: absolute; right: 3px; bottom: 1px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.slot .key { position: absolute; left: 4px; top: 1px; font-size: 10px; color: var(--dim); }
+.slot.tool { margin-right: 6px; width: 64px; } .slot .lbl { position: absolute; bottom: -16px; font-size: 10px; color: var(--dim); white-space: nowrap; }
+#btns { left: 14px; bottom: 14px; display: flex; gap: 6px; }
+#chatlog { left: 14px; bottom: 56px; width: 360px; font-size: 13px; pointer-events: none; }
+#chatlog div { background: #0007; padding: 2px 8px; border-radius: 4px; margin-top: 2px; text-shadow: 0 1px 1px #000; }
+@keyframes fadeout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+#chatin { left: 14px; bottom: 56px; width: 360px; font: inherit; padding: 6px 10px; background: #000a; color: var(--tx); border: 1px solid #fff3; border-radius: 6px; opacity: 0; pointer-events: none; }
+#chatin:focus { opacity: 1; pointer-events: auto; outline: none; border-color: var(--acc); }
+#chatin:focus ~ #chatlog { bottom: 92px; }
+#toasts { left: 50%; transform: translateX(-50%); top: 80px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.toast { background: var(--panel); border: 1px solid var(--line); padding: 7px 16px; border-radius: 8px; transition: opacity .7s; max-width: 70vw; text-align: center; }
+.toast.fade { opacity: 0; } .toast.bad { border-color: #ff607088; } .toast.good { border-color: #8ff08f88; color: #d8ffd8; }
+.toast.big { font-size: 17px; font-weight: 700; padding: 10px 22px; border-color: #ff70d0aa; background: #2a1030ee; }
+#wtip { pointer-events: none; background: #000d; padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--line); max-width: 280px; }
+#hurt { inset: 0; pointer-events: none; box-shadow: inset 0 0 120px #f00; opacity: 0; }
+#hurt.on { animation: hurt 0.45s; } @keyframes hurt { 0% { opacity: .8; } 100% { opacity: 0; } }
+#errbox { left: 10px; bottom: 120px; background: #400; color: #fcc; padding: 6px 10px; border-radius: 6px; font: 12px monospace; z-index: 99; max-width: 50vw; }
+
+#xhair { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; }
+#xhair::before, #xhair::after { content: ''; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+#xhair::before { left: 14px; top: 8px; width: 2px; height: 14px; } #xhair::after { left: 8px; top: 14px; width: 14px; height: 2px; }
+#xhair.hot::before, #xhair.hot::after { background: #ff5060; }
+#xring { position: absolute; inset: -6px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 16px, #000 17px); mask: radial-gradient(circle, transparent 16px, #000 17px); }
+#lockhint { left: 50%; top: 58%; transform: translateX(-50%); background: #000b; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line); pointer-events: none; text-align: center; }
+#lockhint b { color: var(--acc); }
+#picks { left: 50%; top: calc(50% - 50px); transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; }
+.pick { font-size: 13px; font-weight: 700; text-shadow: 0 1px 3px #000; animation: pick .9s forwards; }
+@keyframes pick { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-24px); } }
+.sens { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-top: 10px; } .sens input { flex: 1; }
+/* panels */
+.panel { position: fixed; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 40px #000a; }
+.panel .ph { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; }
+.panel .x { background: none; border: none; font-size: 18px; color: var(--dim); padding: 0 4px; }
+#craft { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 96vw); max-height: 86vh; display: flex; flex-direction: column; }
+#craft .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0; overflow: auto; }
+#recipes, #invside { padding: 6px 14px 12px; } #invside { border-left: 1px solid var(--line); }
+.cat { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 10px 0 5px; }
+.rgrid, #invgrid { display: flex; flex-wrap: wrap; gap: 5px; }
+.rcard, .islot { position: relative; width: 50px; height: 50px; border-radius: 8px; background: #ffffff08; border: 1px solid #ffffff10; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.45; }
+.rcard.ok { opacity: 1; border-color: #7ff0d055; } .rcard:hover, .islot:hover { background: #ffffff1a; }
+.rcard .mx { position: absolute; left: 4px; top: 1px; font-size: 10px; color: var(--acc); }
+.islot { opacity: 1; } .islot.food { border-color: #ff4f8b55; } .islot.bld { border-color: #7ff0d033; }
+#queue { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; cursor: pointer; } #queue:empty { display: none; } #queue span { color: var(--dim); }
+.qbar { height: 4px; background: #fff1; border-radius: 2px; margin-top: 4px; } .qbar i { display: block; height: 100%; background: var(--acc); border-radius: 2px; }
+#rtip { position: absolute; z-index: 30; background: #080a10f4; border: 1px solid #ffffff22; border-radius: 8px; padding: 8px 10px; width: 250px; pointer-events: none; font-size: 12px; }
+#rtip .t { color: var(--dim); float: right; } #rtip .ings { margin: 6px 0; } #rtip .ings div { margin: 2px 0; } #rtip .miss { color: var(--bad); } #rtip .ings span { color: var(--dim); }
+.desc { font-size: 12px; color: #b8c2d0; margin: 6px 0; } .desc.dim { color: var(--dim); }
+#machine { right: 230px; top: 14px; width: 340px; }
+#mstatus { padding: 8px 14px 4px; font-size: 13px; display: flex; justify-content: space-between; } #mstatus .hp { color: var(--dim); font-size: 12px; }
+.prog { height: 5px; margin: 0 14px; background: #fff1; border-radius: 3px; overflow: hidden; } #mprog { height: 100%; background: var(--acc); width: 0; transition: width .1s; }
+#mbody { padding: 6px 14px 12px; }
+#mbody .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 7px 0; } #mbody label { width: 56px; font-size: 11px; color: var(--dim); text-transform: uppercase; }
+.stk { position: relative; display: inline-flex; align-items: center; background: #ffffff0c; border-radius: 6px; padding: 2px 6px 2px 2px; gap: 2px; font-size: 12px; }
+.stk[data-take] { cursor: pointer; } .stk[data-take]:hover { background: #7ff0d033; }
+.store { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.ins { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 8px 0; font-size: 12px; color: var(--dim); } .ins button { padding: 2px 8px; font-size: 12px; }
+.btns { display: flex; gap: 6px; margin: 8px 0; }
+.rpick { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; } .rpick span { cursor: pointer; border-radius: 5px; padding: 1px; border: 1px solid transparent; } .rpick span:hover { background: #fff2; } .rpick span.on { border-color: var(--acc); background: #7ff0d022; }
+#help { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); max-height: 86vh; overflow: auto; }
+#help .hb { padding: 4px 18px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 13px; }
+#help h3 { color: var(--acc); font-size: 13px; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 1px; }
+#help kbd { background: #ffffff18; border: 1px solid #ffffff22; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px monospace; }
+#help p { margin: 4px 0; }
+#overlay { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000a; text-align: center; pointer-events: none; }
+#overlay > * { pointer-events: auto; }
+#ovtitle { font-size: 40px; font-weight: 800; letter-spacing: 2px; color: #ff6070; } #overlay.win #ovtitle { color: #ff80e0; text-shadow: 0 0 30px #ff60c0; }
+#ovtext { color: #ccd; max-width: 520px; margin: 8px 0 18px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="lobby">
+  <div class="card">
+    <h1>RUSTFALL</h1>
+    <div class="sub">Strike out into the northern wilderness. Build a homestead, survive the nights and tame the wilds — together.</div>
+    <label>Your name</label>
+    <input type="text" id="lname" maxlength="16" placeholder="Survivor" autocomplete="off">
+    <label>Jacket color</label>
+    <div id="swatches"></div>
+    <label>Starting discipline <span style="font-weight:400;opacity:.7">(optional — everyone can learn every trade)</span></label>
+    <div id="classes"></div>
+    <div id="classinfo"></div>
+    <div class="actions">
+      <button id="lcontinue" class="hidden">Continue world</button>
+      <button id="lhost">Host new world</button>
+      <button id="lsolo">Play solo (offline)</button>
+    </div>
+    <label>Join a friend</label>
+    <div class="joinrow"><input type="text" id="lcode" maxlength="8" placeholder="ROOM CODE" autocomplete="off"><button id="ljoin">Join</button></div>
+    <div class="sens">Mouse sensitivity <input type="range" id="lsens" min="0.3" max="2.5" step="0.1"></div>
+    <div id="lstatus"></div>
+    <div class="small"><a id="limport">Import save file</a><a id="lexport" class="hidden">Export save file</a><input type="file" id="lfile" accept=".json" class="hidden"></div>
+    <div class="blurb">The host's browser runs the world and saves it locally. Friends join with the room code over the internet — no install, no server. Keep the host's tab open while playing.</div>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="hurt"></div>
+  <div id="bars">
+    <div class="bar"><i id="hpbar"></i><span>❤ Health <b id="hpval"></b></span></div>
+    <div class="bar"><i id="hubar"></i><span>🍖 Hunger <b id="huval"></b></span></div>
+  </div>
+  <div id="clock"></div>
+  <div id="roomcode" class="hidden"></div>
+  <div id="side"><canvas id="minimap" width="200" height="200"></canvas><div id="plist"></div><div id="objectives"></div></div>
+  <div id="toasts"></div>
+  <div id="hotbar"></div>
+  <input id="chatin" maxlength="200" placeholder="Say something… (Enter)">
+  <div id="chatlog"></div>
+  <div id="btns"><button id="craftbtn">⚒ Craft <kbd>C</kbd></button><button id="helpbtn">? Help <kbd>H</kbd></button></div>
+  <div id="wtip" class="hidden"></div>
+  <div id="xhair" class="hidden"><div id="xring"></div></div>
+  <div id="picks"></div>
+  <div id="lockhint" class="hidden"><b>Click</b> to look around · <b>V</b> first / third person · <b>H</b> help</div>
+  <div id="errbox" class="hidden"></div>
+</div>
+
+<div id="craft" class="panel hidden">
+  <div class="ph"><span>⚒ Crafting</span><button class="x" id="craftclose">✕</button></div>
+  <div class="cols"><div id="recipes"></div><div id="invside"><div class="cat">Inventory</div><div id="invgrid"></div></div></div>
+  <div id="queue"></div>
+  <div id="rtip" class="hidden"></div>
+</div>
+
+<div id="machine" class="panel hidden">
+  <div class="ph"><span id="mtitle"></span><button class="x" id="mclose">✕</button></div>
+  <div id="mstatus"></div><div class="prog"><div id="mprog"></div></div>
+  <div id="mbody"></div>
+</div>
+
+<div id="help" class="panel hidden">
+  <div class="ph"><span>How to survive Rustfall</span><button class="x" id="helpclose">✕</button></div>
+  <div class="hb">
+    <div>
+      <h3>Controls</h3>
+      <p><kbd>Mouse</kbd> look · <kbd>WASD</kbd> move · aim with the crosshair</p>
+      <p><kbd>V</kbd> first / third person · <kbd>Wheel</kbd> camera distance</p>
+      <p><kbd>Hold left-click</kbd> gather trees, ore, berries</p>
+      <p><kbd>Left-click</kbd> animals / empty ground to attack</p>
+      <p><kbd>Left-click</kbd> a building to open it · <kbd>E</kbd> too</p>
+      <p><kbd>C</kbd>/<kbd>Tab</kbd> crafting · <kbd>1</kbd>–<kbd>0</kbd> pick building</p>
+      <p><kbd>R</kbd> rotate · <kbd>Right-click</kbd> pick up building / cancel</p>
+      <p><kbd>Q</kbd> swap axe ⇄ rifle · <kbd>F</kbd> eat</p>
+      <p><kbd>Enter</kbd> chat · <kbd>M</kbd> mute · <kbd>P</kbd> save (host)</p>
+      <h3>Survival</h3>
+      <p><b>Skills (K):</b> no classes and no XP. You get better at whatever you actually do, one point at a time (0–100). Easy tasks stop teaching you, so take on harder rocks, deeper wrecks and tougher animals. Trades have no limits. <b>Disciplines</b> (combat powers) are limited: at most 2, 150 points between them, 4 ability slots (<kbd>Z</kbd> <kbd>X</kbd> <kbd>G</kbd> <kbd>B</kbd>). Learn them at a lit campfire. <kbd>T</kbd> commands your elemental.</p>
+<p><b>Gathering:</b> hold click to mine, quick-search wrecks or rummage. Optional minigames give a bonus. <b>Mining:</b> click on the glint for a crit and chain crits into a vein streak. <b>Salvage</b> and <b>Scavenging:</b> press <kbd>E</kbd> near a wreck, brush pile, log, den or cache to search carefully. <b>Cooking:</b> click a campfire; <kbd>Space</kbd> stokes, <kbd>F</kbd> flips/stirs/seasons, <kbd>Enter</kbd> serves. <b>Fishing:</b> craft a rod, click a lake, click on the bite, hold to reel.</p>
+<p><b>Character (I):</b> wear gear in 8 slots for stats and capabilities (headlamp, compass, backpacks…). Gear wears out: repair it at a workbench. Everything you carry has weight, and overloading slows you. Right-click an item to drop it in a satchel.</p>
+<p><b>Crafting gear:</b> 🔒 recipes must be <b>researched</b> first. Click one at a workbench and test materials (✔ ▲ ▼ ✖) until you work it out. Gear rolls a <b>quality</b> from Crude to Masterwork based on your Crafting. Tick ✨ fine materials for a better roll.</p>
+<p><b>Magic</b> comes from a worn item: wear the Elemental Focus or Verdant Charm to attune. Take it off and the magic goes quiet.</p>
+<p><b>Weather (hover the badge under the clock):</b> the season follows the real date. Watch your 🌡 <b>Warmth</b>: cold, night, wind and being wet drain it. A lit <b>campfire</b>, a <b>Lean-to Shelter</b> or a roof (base camp, cabins) and warm gear (Fur Coat) keep you alive. Get under a roof in thunderstorms.</p>
+<p><b>Dog (U):</b> from day 2 a stray Beagle turns up in the wild. Click it with meat, fish or a bone 3 times to befriend it. Bond grows as you feed, pet (click) and travel together. <kbd>N</kbd> sniffs out hidden finds, <kbd>Shift+N</kbd> stay/come.</p>
+<p><b>Make it yours:</b> titles (J → Titles, chosen in I) and skill marks show on your character. Cut gems at a workbench and set them in Fine+ gear. Gear you keep using and repairing becomes an <b>heirloom</b>. At skill 75, pick a <b>speciality</b> on the skill card. Build your own <b>Log Cabin</b> and furnish it for comfort and longer rest. Post <b>commissions</b> for friends at the Notice Board (J → Orders). New trade: <b>Leatherworking</b> at a Tanning Rack.</p>
+<p><b>Combat:</b> <kbd>Space</kbd> dodge roll (brief invulnerability). Hold <b>right mouse</b> on open ground to charge a heavy swing.</p>
+<p><b>Expeditions:</b> the Raider Camp (the Warlord), Ranger Station (a supply locker), Hot Springs (warm, dry, heal) and the Sinkhole: stand on its rope to climb into <b>the Deep Hollow</b>, a cave of rooms that ends at Old Scar's Lair. Bosses mark big attacks in <span style="color:#ff6050">red</span>: step out or dodge-roll through. Everyone near gets their own boss loot.</p>
+<p><b>Crafting</b> uses materials in base camp and chests within 8 tiles, as if they were in your pack.</p>
+<p><b>Journal (J):</b> group bounties at the Notice Board raise your camp's renown and level. Fill the journal, find expedition sites, and watch for supply drops, herds and meteors.</p>
+<p>Hunger drains over time. Pick wild berries, or hunt deer and cook the venison in a furnace.</p>
+      <p>Every night wolves (later bears and raiders) attack your camp. The more machines you run, the more noise you make and the more come.</p>
+      <p><b>Base camp</b> can't be destroyed and the world never resets, but your machines, walls and outposts can be torn down.</p>
+    </div>
+    <div>
+      <h3>Factory basics</h3>
+      <p><b>Furnaces</b> burn wood/coal and smelt ore into plates. Machines push their output <b>out the front</b> (arrow).</p>
+      <p><b>Belts</b> carry items into whatever they point at. Drag to lay a line.</p>
+      <p><b>Drills</b> go on ore and need <b>power</b>: a <b>steam generator</b> (fed with coal or wood) powers machines within 6 tiles; <b>power poles</b> extend it.</p>
+      <p><b>Assemblers</b> craft any recipe automatically — circuits can only be made this way.</p>
+      <p><b>Grabbers</b> move items from the thing behind them to the thing in front (e.g. chest → belt).</p>
+      <h3>Defense</h3>
+      <p><b>Sentry guns</b> need ammo — belt it in! <b>Walls</b> slow attackers down. <b>Shock posts</b> run on power.</p>
+      <h3>Goals</h3>
+      <p>There's no ending: make the wilds your home. Follow the milestones, raise a cabin, clear the Hollow and its boss, and build the <b>Radio Mast</b> (steel, circuits, radio parts and gold from the far mountains). Give it 150 power to call in supply drops from passing bush pilots, and hold it while the noise draws attackers.</p>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" class="hidden"><div id="ovtitle"></div><div id="ovtext"></div><button id="ovbtn" class="hidden">Keep playing</button></div>
+
+<script>
+/*__GAME_JS__*/
+</script>
+</body>
+</html>

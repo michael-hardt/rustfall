@@ -1,0 +1,25 @@
+<html><body><pre id=o></pre><script>var TAU=Math.PI*2;window.onerror=(m,f,l)=>fetch("http://127.0.0.1:8765/error",{method:"POST",mode:"no-cors",body:m+" @"+f+":"+l});</script>
+<script src="../../src/defs.js"></script>
+<script src="../../src/defs_crafting.js"></script>
+<script src="../../src/defs_gear.js"></script>
+<script src="../../src/defs_weather.js"></script>
+<script src="../../src/defs_dog.js"></script>
+<script src="../../src/defs_char.js"></script>
+<script src="../../src/defs_life.js"></script>
+<script src="../../src/defs_world.js"></script>
+<script src="../../src/common.js"></script>
+<script src="../../src/skills.js"></script>
+<script src="../../src/skills_life.js"></script>
+<script src="../../src/skills_char.js"></script>
+<script src="../../src/sim.js"></script>
+<script src="../../src/sim_skills.js"></script>
+<script src="../../src/sim_crafting.js"></script>
+<script src="../../src/sim_gather.js"></script>
+<script src="../../src/sim_gear.js"></script>
+<script src="../../src/sim_life.js"></script>
+<script src="../../src/sim_mastery.js"></script>
+<script src="../../src/sim_weather.js"></script>
+<script src="../../src/sim_dog.js"></script>
+<script src="../../src/sim_char.js"></script>
+<script src="../../src/sim_world.js"></script>
+<script src="bot.js"></script><script>const q=new URLSearchParams(location.search),per=q.get("p")||"casual",seed=+(q.get("seed")||7),cyc=+(q.get("c")||5);let out;const t0=performance.now();try{out=runPlaytest(per,seed,cyc);out.ms=Math.round(performance.now()-t0);}catch(e){out={error:e.message,stack:e.stack};}fetch("http://127.0.0.1:8765/"+per+"_"+seed,{method:"POST",mode:"no-cors",body:JSON.stringify(out)});</script></body></html>
