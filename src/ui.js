@@ -49,7 +49,7 @@ const UI = {
   typing() { return document.activeElement === $('chatin'); },
   anyPanel() { return ['craft', 'machine', 'help', 'summon', 'cook', 'salv', 'skills', 'scav', 'char'].some(id => $(id) && !$(id).classList.contains('hidden')); },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
-  relock() { if (!this.anyPanel() && !document.pointerLockElement && this.c && this.c.ready) { try { const r = $('game').requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } } },
+  relock() { if (TOUCH.on) return; if (!this.anyPanel() && !document.pointerLockElement && this.c && this.c.ready) { try { const r = $('game').requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } } },
   pickup(text) {
     const el = document.createElement('div'); el.className = 'pick'; el.textContent = text;
     $('picks').appendChild(el); setTimeout(() => el.remove(), 900);
@@ -130,7 +130,7 @@ const UI = {
       if (i > 9) return;
       h += `<div class="slot ${c.sel === k ? 'sel' : ''}" data-k="${k}" title="${esc(IT[k].n)}">${icon(k, 30)}<span class="cnt">${c.inv[k]}</span><span class="key">${(i + 1) % 10}</span></div>`;
     });
-    if (!hb.length) h += `<div class="hint">Craft buildings with <b>C</b> — they appear here</div>`;
+    if (!hb.length) h += `<div class="hint">Craft buildings with <b>${TOUCH.on ? '☰ → Craft' : 'C'}</b> — they appear here</div>`;
     $('hotbar').innerHTML = h;
     if (!$('craft').classList.contains('hidden')) this.renderCraft();
     if (this.insp) this.machineData(this.insp, true);
@@ -323,7 +323,7 @@ const UI = {
     if (this.miniT % 6 === 0) Render.drawMinimap(this.miniCtx, $('minimap').width);
     if (this.mb && !c.buildings.has(this.mb.id)) this.closeMachine();
     if (!$('craft').classList.contains('hidden') && c.queue.length) { const q = document.querySelector('#queue .qbar i'); if (q) q.style.width = (c.ct * 100 | 0) + '%'; }
-    const locked = !!document.pointerLockElement;
+    const locked = !!document.pointerLockElement || TOUCH.on;
     $('lockhint').classList.toggle('hidden', locked || this.anyPanel() || c.dead || !!this.testMode);
     $('xhair').classList.toggle('hidden', !locked && !this.testMode);
     const mt = c.mine ? c.mine.t : 0;
@@ -352,7 +352,7 @@ const UI = {
       if (r) t = this.resTip ? this.resTip(c, r, ty * W + tx, tx, ty) : `<b>${RES[r].n}</b>`;
       else if (c.terrain[ty * W + tx] >= TER.WATER) t = `<span class="dim">${DEFS.terrain[c.terrain[ty * W + tx]]}</span>${c.terrain[ty * W + tx] === TER.WATER ? `<div class="dim">${c.inv.rod ? (c.fishing ? '' : 'Click to cast your line') : 'Craft a Fishing Rod to fish here'}</div>` : ''}`;
     } else if (c.ghost) {
-      t = `<b>${esc(BD[c.ghost.type].n)}</b><div class="dim">${c.ghost.ok ? 'Click to place' : c.ghost.type === 'drill' ? 'Must go on ore, coal, stone or gold' : 'Cannot place here'}${BD[c.ghost.type].rot ? ' · R rotate' : ''} · Esc cancel</div>`;
+      t = `<b>${esc(BD[c.ghost.type].n)}</b><div class="dim">${c.ghost.ok ? (TOUCH.on ? 'Tap Place' : 'Click to place') : c.ghost.type === 'drill' ? 'Must go on ore, coal, stone or gold' : 'Cannot place here'}${TOUCH.on ? '' : (BD[c.ghost.type].rot ? ' · R rotate' : '') + ' · Esc cancel'}</div>`;
     }
     if (t) { if (tip.innerHTML !== t) tip.innerHTML = t; tip.style.left = (innerWidth / 2 + 22) + 'px'; tip.style.top = (innerHeight / 2 + 14) + 'px'; tip.classList.remove('hidden'); }
     else tip.classList.add('hidden');

@@ -23,7 +23,7 @@ const Render = {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: location.search.includes('test') });
     } catch (e) { this.failed = true; return; }
     const r = this.renderer;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH.on ? 1 : 1.5));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     this.scene = new THREE.Scene();
@@ -34,7 +34,7 @@ const Render = {
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff2e0, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(TOUCH.on ? 1024 : 2048, TOUCH.on ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 140 });
     this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);

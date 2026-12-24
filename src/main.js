@@ -203,6 +203,7 @@ function initInput() {
     SFX.unlock();
     if (!client) return;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (TOUCH.on) return;
     if (!locked()) { if (client.ready && !UI.anyPanel()) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { } } return; }
     if (e.button === 0) { client.mdown = true; client.clickEdge = true; }
     if (e.button === 2) {

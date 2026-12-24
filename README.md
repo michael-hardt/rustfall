@@ -8,6 +8,7 @@ Third-person camera by default; press **V** for first person. Click the game to 
 - **Host:** open `rustfall.html`, enter a name, click **Host new world**, share the 5-letter room code.
 - **Friends:** open the same file (send it to them, or host it on GitHub Pages / itch.io / Netlify), type the code, **Join**.
 - **Solo:** **Play solo (offline)**.
+- **Phones and tablets:** touch controls switch on by themselves. Hold the phone sideways: drag the left side to walk, drag the right side to look, pinch to zoom; **✋ Act** (hold) gathers, attacks and places, **💪 Heavy** (hold) charges a heavy swing or picks up a building, plus **Roll**, **Use** and **Eat**. **☰** opens crafting, gear, skills, journal, the dog, chat and fullscreen. Panels fill the screen. Add `?touch` to the URL to try the touch layout on a desktop.
 
 The host's browser runs the world and autosaves it to localStorage every 30 s (press **P** to save now).
 Use *Export save file* in the lobby to back up or move a world. Keep the host's tab open; if the host leaves, the session ends.
@@ -148,6 +149,7 @@ Edit files in `src/`, then run `python3 build.py` to regenerate `rustfall.html`.
 | `src/skills_life.js` | Defense skill, Tinkering perks, action perks, magic flags, "right now" skill summaries |
 | `src/sim_mastery.js` / `client_mastery.js` / `ui_mastery.js` | Stronger innate skills, Defense (dodge, armor), magic attunement, blueprint research, quality rolls; research panel and quality icons |
 | `src/defs_weather.js` / `sim_weather.js` / `client_weather.js` / `fx_weather.js` / `ui_weather.js` | Seasons, weather fronts, temperature, warmth/wetness/heat, lightning, shelter; rain/snow/sky/season visuals; HUD |
+| `src/touch.js` | Touch controls (joystick, look and pinch, action buttons, menu drawer), the small-screen HUD and full-screen panels |
 | `src/defs_world.js` / `sim_world.js` / `client_world.js` / `fx_world.js` / `ui_world.js` | Raider Camp, Ranger Station, Hot Springs, the Sinkhole and the Deep Hollow dungeon, bosses (telegraphed slam, charge and firebombs, enrage, adds, leashing), personal boss loot, crafting from nearby storage |
 | `src/fx_look.js` | Look pass: wind-swayed trees and grass, see-through foliage near the camera and around your character, distant mountains, drifting clouds, animated water, seasonal tree colours, walk cycle |
 | `src/defs_char.js` / `skills_char.js` / `sim_char.js` / `client_char.js` / `fx_char.js` / `ui_char.js` | Character investment: titles & deeds, skill marks, gems & sockets, heirlooms, specialities, Leatherworking & the Trapper's Kit, cabin & comfort, commissions & maker's marks, dodge roll & heavy swing |
